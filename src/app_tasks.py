@@ -6,6 +6,7 @@ import random
 import secrets
 import threading
 import time
+from datetime import datetime
 from typing import Any, Callable
 
 import requests
@@ -175,18 +176,49 @@ class AppTaskService:
         return progress
 
     def run_checkin(self, progress: ProgressCallback) -> None:
-        progress(status="running", current=0, total=1, text="正在确认 APP 签到状态")
         app_state = self.storage.load_app_progress()
         cached = app_state.get("checkin", {})
-        if cached.get("date") == today_string():
-            points = int(cached.get("points") or 0)
-            progress(status="done", current=1, total=1, text=f"今日已签到{f' · +{points} 积分' if points else ''}")
+        cached_today = cached.get("date") == today_string()
+        cached_points = int(cached.get("points") or 0) if cached_today else 0
+        # Always confirm with Microsoft, including same-day re-runs: the local
+        # cache only carries today's reported points, never replaces the check.
+        progress(
+            status="running",
+            current=0,
+            total=1,
+            text="正在向微软核对 APP 签到状态" if cached_today else "正在提交 APP 签到",
+        )
+        try:
+            result = self._report(103)
+        except Exception as exc:
+            from automation import LoginRequired
+
+            if isinstance(exc, LoginRequired):
+                raise
+            if not cached_today:
+                raise
+            log.info("APP 签到重复核对失败，沿用今日本地记录：%s", type(exc).__name__)
+            progress(
+                status="warning",
+                current=1,
+                total=1,
+                text="今日已签到 · 本次向微软核对失败，稍后可重试",
+            )
             return
-        result = self._report(103)
         points = int(result["points"])
-        app_state["checkin"] = {"date": today_string(), "points": points}
+        today_points = points if points > 0 else cached_points
+        app_state["checkin"] = {
+            "date": today_string(),
+            "points": today_points,
+            "verified_at": datetime.now().isoformat(timespec="seconds"),
+        }
         self.storage.save_app_progress(app_state)
-        text = f"签到成功 · +{points} 积分" if points else "今日已签到，无新增积分"
+        if points > 0:
+            text = f"签到成功 · +{points} 积分"
+        elif today_points > 0:
+            text = f"今日已签到 · 已向微软核对 · +{today_points} 积分"
+        else:
+            text = "今日已签到 · 已向微软核对"
         progress(status="done", current=1, total=1, text=text)
 
     def run_read(self, progress: ProgressCallback) -> None:

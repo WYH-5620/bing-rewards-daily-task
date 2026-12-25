@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+import threading
 import unittest
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from unittest.mock import patch
 
 # from accounts import AccountManager  # 多账号实现整体停用，保留供后续恢复
 from app_tasks import AppTaskService
-from automation import RewardsTasks
+from automation import LoginRequired, RewardsTasks
 from keywords import parse_custom_words, parse_trends_titles
 from rewards_status import parse_rewards_snapshot
 from runner import TaskRunner
@@ -311,6 +312,80 @@ class RecheckTests(unittest.TestCase):
             self.assertEqual(seen, [19])
         finally:
             shutil.rmtree(data_dir, ignore_errors=True)
+
+
+class CheckinRepeatTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.data_dir = ROOT / "tests" / "_temp" / "checkin-repeat"
+        shutil.rmtree(self.data_dir, ignore_errors=True)
+        self.storage = Storage(self.data_dir)
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.data_dir, ignore_errors=True)
+
+    def _service(self, report):
+        service = AppTaskService(self.storage, browser=None, stop_event=threading.Event())
+        service._report = report
+        return service
+
+    def test_repeat_run_queries_microsoft_even_with_today_cache(self) -> None:
+        self.storage.save_app_progress({"checkin": {"date": today_string(), "points": 10}})
+        events: list[dict] = []
+        calls: list[tuple] = []
+
+        def fake_report(activity_type, offer_id=None):
+            calls.append((activity_type, offer_id))
+            return {"points": 0, "duplicate": True, "balance": 8683}
+
+        self._service(fake_report).run_checkin(lambda **kw: events.append(kw))
+        self.assertEqual(calls, [(103, None)])
+        self.assertEqual(events[0]["status"], "running")
+        self.assertIn("核对", events[0]["text"])
+        self.assertEqual(events[-1]["status"], "done")
+        self.assertEqual(events[-1]["text"], "今日已签到 · 已向微软核对 · +10 积分")
+        saved = self.storage.load_app_progress()["checkin"]
+        self.assertEqual(saved["date"], today_string())
+        self.assertEqual(saved["points"], 10)
+        self.assertTrue(saved.get("verified_at"))
+
+    def test_repeat_run_records_points_when_server_awards_them(self) -> None:
+        self.storage.save_app_progress({"checkin": {"date": today_string(), "points": 0}})
+        events: list[dict] = []
+        service = self._service(lambda *_a, **_kw: {"points": 10, "duplicate": False, "balance": 8693})
+        service.run_checkin(lambda **kw: events.append(kw))
+        self.assertEqual(events[-1]["status"], "done")
+        self.assertEqual(events[-1]["text"], "签到成功 · +10 积分")
+        self.assertEqual(self.storage.load_app_progress()["checkin"]["points"], 10)
+
+    def test_repeat_verification_failure_keeps_cached_day_with_warning(self) -> None:
+        self.storage.save_app_progress({"checkin": {"date": today_string(), "points": 0}})
+        events: list[dict] = []
+
+        def fail(*_a, **_kw):
+            raise RuntimeError("HTTP 503")
+
+        self._service(fail).run_checkin(lambda **kw: events.append(kw))
+        self.assertEqual(events[-1]["status"], "warning")
+        self.assertIn("今日已签到", events[-1]["text"])
+        self.assertIn("核对失败", events[-1]["text"])
+        self.assertEqual(self.storage.load_app_progress()["checkin"]["date"], today_string())
+
+    def test_first_run_failure_and_login_required_still_raise(self) -> None:
+        events: list[dict] = []
+
+        def fail(*_a, **_kw):
+            raise RuntimeError("HTTP 503")
+
+        with self.assertRaises(RuntimeError):
+            self._service(fail).run_checkin(lambda **kw: events.append(kw))
+
+        self.storage.save_app_progress({"checkin": {"date": today_string(), "points": 5}})
+
+        def login_required(*_a, **_kw):
+            raise LoginRequired("APP 授权已失效，请重新登录账号")
+
+        with self.assertRaises(LoginRequired):
+            self._service(login_required).run_checkin(lambda **kw: events.append(kw))
 
 
 if __name__ == "__main__":

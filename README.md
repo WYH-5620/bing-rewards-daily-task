@@ -3,7 +3,7 @@
   <h1>微软必应奖励每日任务程序</h1>
   <p><strong>一款简洁高效的 Windows 桌面端 Bing / Microsoft Rewards 每日任务工具</strong> —— 五阶段自动编排、搜索积分缺口核对、严格登录门控、后台隐藏执行、数据仅存本机。</p>
   <p>
-    <a href="https://github.com/WYH-5620/bing-rewards-daily-task/releases"><img src="https://img.shields.io/badge/version-2.3.3-7357d9" alt="Version"></a>
+    <a href="https://github.com/WYH-5620/bing-rewards-daily-task/releases"><img src="https://img.shields.io/badge/version-2.3.4-7357d9" alt="Version"></a>
     <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078d6" alt="Platform">
     <img src="https://img.shields.io/badge/python-3.11-f2c43d" alt="Python">
     <img src="https://img.shields.io/badge/WebView2-pywebview-2ea44f" alt="WebView2">
@@ -64,7 +64,7 @@
 | --- | --- | --- | --- | --- |
 | 1 | **每日活动** | `rewards.bing.com/dashboard` 的 `#dailyset` 区域 | 官方固定每日 **3** 项（扫描时取 `max(3, 卡片数)`） | 跳过已完成与锁定卡；点击后停留设定秒数（默认 2 秒）再回读页面确认状态，单卡最多尝试 2 次 |
 | 2 | **日常任务** | `rewards.bing.com/earn` 的 `#moreactivities` 区域 | **动态扫描**当前页面可领取任务数量（不写死） | 过滤无积分项与锁定项；点击后回读核对，未全部完成则显示「需留意」与剩余项数 |
-| 3 | **APP 签到** | Rewards Platform 移动端协议（`type=103`） | 每日 **1** 次 | 先查本地当日签到缓存做幂等；首次通过官方 OAuth 令牌上报，返回积分则显示 `+N 积分` |
+| 3 | **APP 签到** | Rewards Platform 移动端协议（`type=103`） | 每日 **1** 次 | 每次执行（含同日重复执行）都向微软上报核对；返回重复或 0 积分视为当日已签，服务端补发积分则显示 `+N 积分`；重复核对网络失败时沿用今日本地记录并提示稍后重试 |
 | 4 | **APP 阅读** | Rewards Platform 阅读档案与活动上报（`type=101`） | 服务端进度为准，每日上报上限默认 **10** 篇（可设 1–30） | 先查询服务端 `progress/max`；按随机 3–8 秒间隔上报，排除重复计数，结束后再次服务端回读确认 |
 | 5 | **必应搜索** | `cn.bing.com/search` + 账号面板积分接口 | 优先按**服务端积分缺口**计算，接口不可用时退回本地次数（默认 20） | 每次搜索后查询微软实际积分，积分增加才计入有效次数；未计入自动等待复核，绝不盲目把打开次数当成得分次数 |
 
@@ -168,22 +168,22 @@
 
 ### 2. 下载与 SHA256 校验
 
-前往仓库右侧 [**Releases**](https://github.com/WYH-5620/bing-rewards-daily-task/releases) 页面，下载最新版 `v2.3.3` 的两个附件：
+前往仓库右侧 [**Releases**](https://github.com/WYH-5620/bing-rewards-daily-task/releases) 页面，下载最新版 `v2.3.4` 的两个附件：
 
-- `BingRewardsDailyTask-2.3.3.exe`（页面显示中文标签「微软必应奖励每日任务程序」，单文件约 `19.35 MiB` / `20,286,560` 字节）
+- `BingRewardsDailyTask-2.3.4.exe`（页面显示中文标签「微软必应奖励每日任务程序」，单文件约 `19.35 MiB` / `20,287,392` 字节）
   > 注：GitHub 会把附件名中的中文字符过滤成默认名，因此 Release 附件下载名使用 ASCII 文件名，页面标签仍显示中文。
 - `SHA256SUMS.txt`（SHA256 校验文件）
 
 把这两个文件放到同一个文件夹，在该文件夹打开 PowerShell 运行：
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 .\BingRewardsDailyTask-2.3.3.exe).Hash.ToLower()
+(Get-FileHash -Algorithm SHA256 .\BingRewardsDailyTask-2.3.4.exe).Hash.ToLower()
 ```
 
 确认输出的哈希与下面这串完全一致：
 
 ```text
-22cada4c8fcf2dd69b093dc9888adb886ad2cf5bf8579fbedb60db0b8111a649
+c94e3f6cda005d81ae0e911b0f5f50440de458e62f2778de9e20e429481bfd34
 ```
 
 ### 3. 首次运行与杀软说明
@@ -332,7 +332,7 @@ python tools\make_icons.py
 
 | 测试脚本 | 覆盖内容 | 运行方式 |
 | --- | --- | --- |
-| `tests/test_core.py` | 设置范围夹紧、跨天状态重置、DPAPI 加解密往返、旧版连接状态迁移、积分 `57/60` 解析、搜索缺口补跑与不清零、五阶段顺序与完成判定（16 项用例：15 项通过 + 1 项多账号用例显式跳过） | `python tests\test_core.py` |
+| `tests/test_core.py` | 设置范围夹紧、跨天状态重置、DPAPI 加解密往返、旧版连接状态迁移、积分 `57/60` 解析、搜索缺口补跑与不清零、五阶段顺序与完成判定、APP 签到重复执行向微软核对（20 项用例：19 项通过 + 1 项多账号用例显式跳过） | `python tests\test_core.py` |
 | `tests/test_offline_e2e.py` | 本地 Mock Rewards 页面上的真实 DOM 扫描、点击跳转、回读计数（每日活动 3/3、日常任务动态 4/4） | `python tests\test_offline_e2e.py` |
 | `tests/test_window_lifecycle.py` | 主窗口销毁后隐藏 WebView2 不残留、全部窗口正常退出 | `python tests\test_window_lifecycle.py` |
 | `tests/test_background_render.py` | 新版 Rewards 的 rAF 骨架屏页面：后台窗口保持可见并停靠屏幕外 `(-30000, -30000)`、工具窗口样式、卡片可渲染；展示登录窗时居中置前、结束后重新停靠并归还焦点 | `python tests\test_background_render.py` |
@@ -390,7 +390,7 @@ bing-rewards-daily-task/
 ├── requirements.txt                 # 锁定版本的 Python 依赖
 ├── LICENSE                          # MIT 许可证文本（含 Brian 与维护者署名）
 ├── NOTICE.md                        # 原脚本来源、素材权利与商标说明
-├── CHANGELOG.md                     # 1.0.0 至 2.3.3 完整版本变更记录
+├── CHANGELOG.md                     # 1.0.0 至 2.3.4 完整版本变更记录
 ├── SECURITY.md                      # 安全政策、凭据模型与私密漏洞上报入口
 ├── CONTRIBUTING.md                  # 开发环境、测试规范与核心业务约束
 ├── CODE_OF_CONDUCT.md               # Contributor Covenant 2.1 中英双语社区行为准则

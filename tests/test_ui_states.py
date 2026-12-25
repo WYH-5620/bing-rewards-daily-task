@@ -23,7 +23,7 @@ def base_state(
     can_detect = logged_in and not running
     can_start = logged_in and detected and connected and not running
     return {
-        "version": "2.3.3",
+        "version": "2.3.4",
         "running": running,
         "mode": mode,
         "overall": "running" if running else "idle",
