@@ -17,14 +17,14 @@
 
 ### 方式一：直接下载 Release（推荐）
 
-前往 [Releases 页面](https://github.com/WYH-5620/bing-rewards-daily-task/releases/latest) 下载最新版的 EXE 和 `SHA256.txt`。
+前往 [Releases 页面](https://github.com/WYH-5620/bing-rewards-daily-task/releases/latest) 下载最新版的 `BingRewardsDailyTask-2.3.2.exe`（页面显示中文标签「微软必应奖励每日任务程序」）和 `SHA256.txt`。
 
 Windows 10 / 11 x64 一般已自带 Edge WebView2 运行时；如果启动时提示缺少 WebView2，请先安装微软官方 Edge WebView2 Runtime。
 
 下载后可以用 PowerShell 核对文件哈希：
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\微软必应奖励每日任务程序.exe
+Get-FileHash -Algorithm SHA256 .\BingRewardsDailyTask-2.3.2.exe
 ```
 
 将输出的 `Hash` 与 `SHA256.txt` 中记录的哈希对比，一致即可。
