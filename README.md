@@ -17,7 +17,7 @@
 
 ### 方式一：直接下载 Release（推荐）
 
-前往 [Releases 页面](https://github.com/WYH-5620/bing-rewards-daily-task/releases/latest) 下载最新版的 `BingRewardsDailyTask-2.3.2.exe`（页面显示中文标签「微软必应奖励每日任务程序」）和 `SHA256.txt`。
+前往 [Releases 页面](https://github.com/WYH-5620/bing-rewards-daily-task/releases/latest) 下载最新版的 `BingRewardsDailyTask-2.3.2.exe`（页面显示中文标签「微软必应奖励每日任务程序」）和 `SHA256SUMS.txt`。
 
 Windows 10 / 11 x64 一般已自带 Edge WebView2 运行时；如果启动时提示缺少 WebView2，请先安装微软官方 Edge WebView2 Runtime。
 
@@ -27,7 +27,7 @@ Windows 10 / 11 x64 一般已自带 Edge WebView2 运行时；如果启动时提
 Get-FileHash -Algorithm SHA256 .\BingRewardsDailyTask-2.3.2.exe
 ```
 
-将输出的 `Hash` 与 `SHA256.txt` 中记录的哈希对比，一致即可。
+将输出的 `Hash` 与 `SHA256SUMS.txt` 中记录的哈希对比，一致即可。
 
 > 提示：EXE 未购买代码签名证书，Windows SmartScreen 或部分杀毒软件（包括 PyInstaller 常见的误报）可能弹出提示，请自行核对哈希后决定是否运行。
 
