@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "🔒 安全漏洞私密报告"
+    url: https://github.com/WYH-5620/bing-rewards-daily-task/security/advisories/new
+    about: "涉及 Cookie、Token、凭据泄露、注入或门控绕过的安全问题，请勿公开提交 Issue"
+  - name: "📖 使用说明与常见问题"
+    url: https://github.com/WYH-5620/bing-rewards-daily-task#readme
+    about: "先查看 README 中的门控流程、参数说明与 FAQ，确认是否为预期设计"

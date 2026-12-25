@@ -1,0 +1,51 @@
+name: "💡 功能建议 / 体验优化"
+description: "提出新功能、任务规则调整或界面体验改进建议"
+title: "[Feature] "
+labels:
+  - "enhancement"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出建议！当前版本主打**单账号、简洁高效、严格登录门控**。涉及多账号并行、定时调度或改变核心门控逻辑的建议，请先说明使用场景以便讨论边界。
+  - type: dropdown
+    id: scope
+    attributes:
+      label: "建议涉及的方向"
+      options:
+        - "任务执行规则或完成判定（每日活动 / 日常任务 / APP / 搜索）"
+        - "账号登录与连通性检测体验"
+        - "界面交互、排版或主题外观"
+        - "本地数据管理、备份或日志"
+        - "多账号（当前已刻意停用，需充分场景说明）"
+        - "定时执行或启动方式（当前版本刻意不包含）"
+        - "其他"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "想解决什么问题？"
+      description: "请描述你在什么场景下遇到了不方便，而不仅仅是想要某个按钮"
+      placeholder: "例如：每天在……场景下，目前需要手动……，容易……"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "期望的解决方案"
+      placeholder: "描述你希望程序怎样表现，以及不希望发生什么（例如不希望弹出窗口、不希望重复领分等）"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "其他替代方案（可选）"
+      placeholder: "你目前用的临时解决办法，或其他软件的做法"
+  - type: checkboxes
+    id: boundary
+    attributes:
+      label: "边界确认"
+      options:
+        - label: "我理解建议仅供讨论，不会承诺一定合并进当前单账号稳定版"
+          required: true
