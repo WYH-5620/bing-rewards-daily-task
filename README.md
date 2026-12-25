@@ -3,7 +3,7 @@
   <h1>微软必应奖励每日任务程序</h1>
   <p><strong>一款简洁高效的 Windows 桌面端 Bing / Microsoft Rewards 每日任务工具</strong> —— 五阶段自动编排、搜索积分缺口核对、严格登录门控、后台隐藏执行、数据仅存本机。</p>
   <p>
-    <a href="https://github.com/WYH-5620/bing-rewards-daily-task/releases"><img src="https://img.shields.io/badge/version-2.3.2-7357d9" alt="Version"></a>
+    <a href="https://github.com/WYH-5620/bing-rewards-daily-task/releases"><img src="https://img.shields.io/badge/version-2.3.3-7357d9" alt="Version"></a>
     <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0078d6" alt="Platform">
     <img src="https://img.shields.io/badge/python-3.11-f2c43d" alt="Python">
     <img src="https://img.shields.io/badge/WebView2-pywebview-2ea44f" alt="WebView2">
@@ -168,22 +168,22 @@
 
 ### 2. 下载与 SHA256 校验
 
-前往仓库右侧 [**Releases**](https://github.com/WYH-5620/bing-rewards-daily-task/releases) 页面，下载最新版 `v2.3.2` 的两个附件：
+前往仓库右侧 [**Releases**](https://github.com/WYH-5620/bing-rewards-daily-task/releases) 页面，下载最新版 `v2.3.3` 的两个附件：
 
-- `BingRewardsDailyTask-2.3.2.exe`（页面显示中文标签「微软必应奖励每日任务程序」，单文件约 `19.34 MiB` / `20,281,924` 字节）
+- `BingRewardsDailyTask-2.3.3.exe`（页面显示中文标签「微软必应奖励每日任务程序」，单文件约 `19.35 MiB` / `20,286,560` 字节）
   > 注：GitHub 会把附件名中的中文字符过滤成默认名，因此 Release 附件下载名使用 ASCII 文件名，页面标签仍显示中文。
 - `SHA256SUMS.txt`（SHA256 校验文件）
 
 把这两个文件放到同一个文件夹，在该文件夹打开 PowerShell 运行：
 
 ```powershell
-(Get-FileHash -Algorithm SHA256 .\BingRewardsDailyTask-2.3.2.exe).Hash.ToLower()
+(Get-FileHash -Algorithm SHA256 .\BingRewardsDailyTask-2.3.3.exe).Hash.ToLower()
 ```
 
 确认输出的哈希与下面这串完全一致：
 
 ```text
-8bbab57af3864069ec65802d44ec0d26c84fecc6eb861e89ed99fd85ce8ffa05
+22cada4c8fcf2dd69b093dc9888adb886ad2cf5bf8579fbedb60db0b8111a649
 ```
 
 ### 3. 首次运行与杀软说明
@@ -303,7 +303,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 脚本会自动完成：
 
-1. 依次运行全部单元与集成测试（核心测试、离线任务卡 E2E、窗口生命周期、门控状态、WebView 状态接口、同窗口登录流程、UI 状态渲染），**任何一项失败即停止打包**；
+1. 依次运行全部单元与集成测试（核心测试、离线任务卡 E2E、窗口生命周期、后台离屏渲染、门控状态、WebView 状态接口、同窗口登录流程、UI 状态渲染），**任何一项失败即停止打包**；
 2. 调用 PyInstaller 以 `--onefile --windowed` 模式打包 `src/main.py`，内嵌 `app-icon.ico` 多尺寸图标和整个 `src/ui` 目录；
 3. 输出单文件到 `release/微软必应奖励每日任务程序.exe`，并计算 SHA256 写入 `release/SHA256.txt`。
 
@@ -328,13 +328,14 @@ python tools\make_icons.py
 
 ## 运行测试
 
-本仓库公开的测试全部使用**隔离临时目录与本地回环 Mock HTTP 服务**，不读写你的真实微软账号数据、不触发真实积分领取。`build.ps1` 默认按顺序运行下表前 7 项：
+本仓库公开的测试全部使用**隔离临时目录与本地回环 Mock HTTP 服务**，不读写你的真实微软账号数据、不触发真实积分领取。`build.ps1` 默认按顺序运行下表前 8 项：
 
 | 测试脚本 | 覆盖内容 | 运行方式 |
 | --- | --- | --- |
 | `tests/test_core.py` | 设置范围夹紧、跨天状态重置、DPAPI 加解密往返、旧版连接状态迁移、积分 `57/60` 解析、搜索缺口补跑与不清零、五阶段顺序与完成判定（16 项用例：15 项通过 + 1 项多账号用例显式跳过） | `python tests\test_core.py` |
 | `tests/test_offline_e2e.py` | 本地 Mock Rewards 页面上的真实 DOM 扫描、点击跳转、回读计数（每日活动 3/3、日常任务动态 4/4） | `python tests\test_offline_e2e.py` |
 | `tests/test_window_lifecycle.py` | 主窗口销毁后隐藏 WebView2 不残留、全部窗口正常退出 | `python tests\test_window_lifecycle.py` |
+| `tests/test_background_render.py` | 新版 Rewards 的 rAF 骨架屏页面：后台窗口保持可见并停靠屏幕外 `(-30000, -30000)`、工具窗口样式、卡片可渲染；展示登录窗时居中置前、结束后重新停靠并归还焦点 | `python tests\test_background_render.py` |
 | `tests/test_runner_modes.py` | 未登录拒绝检测/签到、登录后未检测拒绝签到、断线清除门控、签到中断线不弹登录窗、APP 授权不自动弹窗 | `python tests\test_runner_modes.py` |
 | `tests/test_automation_status.py` | 真实 WebView2 调用 Mock 状态接口，验证状态接口可用且无变量名错误，核对 `57/60 → 19/20` | `python tests\test_automation_status.py` |
 | `tests/test_login_flow.py` | 同窗口登录跳转、登录起始页只访问 1 次、模拟 Cookie 延迟两次 `nosession` 后后台重试成功 | `python tests\test_login_flow.py` |
@@ -345,6 +346,7 @@ python tools\make_icons.py
 - **打包后 EXE 冒烟脚本**（需先打包生成 `release/微软必应奖励每日任务程序.exe`）：
   - `tests\smoke_packaged_gates.py <数据目录名>`：验证打包 EXE 在未登录 / 待检测 / 已连接三种状态下的真实按钮可用性；
   - `tests\smoke_packaged_login.py`：真实拉起打包 EXE 并点击「登录账号」，用本地 Mock 验证自动识别与无页面回跳循环；
+  - `tests\smoke_packaged_background_render.py`：真实拉起打包 EXE，在隔离数据目录与本地 Mock 的 rAF 骨架页上触发「一键签到」，验证后台窗口停靠屏幕外且每日活动 3/3、日常任务 4/4 渲染为「今日已全部完成」；
   - `tests\capture_ui.py`、`tests\capture_community_live.py`：本地界面截图辅助脚本。
 - **停用保留的多账号测试**：`tests/test_parallel_workers.py` 与 `test_core.py` 中的 `AccountTests` 因当前版本明确停用多账号而不在构建流程执行。
 
@@ -388,7 +390,7 @@ bing-rewards-daily-task/
 ├── requirements.txt                 # 锁定版本的 Python 依赖
 ├── LICENSE                          # MIT 许可证文本（含 Brian 与维护者署名）
 ├── NOTICE.md                        # 原脚本来源、素材权利与商标说明
-├── CHANGELOG.md                     # 1.0.0 至 2.3.2 完整版本变更记录
+├── CHANGELOG.md                     # 1.0.0 至 2.3.3 完整版本变更记录
 ├── SECURITY.md                      # 安全政策、凭据模型与私密漏洞上报入口
 ├── CONTRIBUTING.md                  # 开发环境、测试规范与核心业务约束
 ├── CODE_OF_CONDUCT.md               # Contributor Covenant 2.1 中英双语社区行为准则

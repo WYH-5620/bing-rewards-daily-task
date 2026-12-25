@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "微软必应奖励每日任务程序"
-APP_VERSION = "2.3.2"
+APP_VERSION = "2.3.3"
 STAGE_ORDER = ["daily_activities", "daily_tasks", "app_checkin", "app_read", "search"]
 STAGE_LABELS = {
     "daily_activities": "每日活动",

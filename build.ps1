@@ -13,6 +13,8 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Offline E2E tests failed' }
     & $Python "$Root\tests\test_window_lifecycle.py"
     if ($LASTEXITCODE -ne 0) { throw 'Window lifecycle tests failed' }
+    & $Python "$Root\tests\test_background_render.py"
+    if ($LASTEXITCODE -ne 0) { throw 'Background render tests failed' }
     & $Python "$Root\tests\test_runner_modes.py"
     if ($LASTEXITCODE -ne 0) { throw 'Runner mode tests failed' }
     & $Python "$Root\tests\test_automation_status.py"

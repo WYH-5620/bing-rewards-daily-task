@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ctypes
 import json
 import logging
 import os
@@ -15,8 +16,76 @@ from rewards_status import RewardsStatusError, parse_rewards_snapshot
 log = logging.getLogger("bing_rewards")
 ProgressCallback = Callable[..., None]
 
-DASHBOARD_URL = "https://rewards.bing.com/dashboard"
-EARN_URL = "https://rewards.bing.com/earn"
+# --- 后台任务窗口的“离屏可见”停靠（Windows） ---------------------------------
+# 新版 Rewards 页面是 Next.js 流式渲染：每日活动/日常任务的卡片由
+# requestAnimationFrame 回调把流式内容替换进骨架屏。Chromium 会冻结隐藏窗口的
+# rAF，所以真正的隐藏窗口会永远停在骨架屏上（表现为“卡片未加载”）。这里把任务
+# 窗口以 WS_EX_TOOLWINDOW 样式停在屏幕外并保持“可见”（不进任务栏/Alt-Tab），
+# 让页面照常渲染；需要人工登录时再移回屏幕中央。
+_IS_WINDOWS = os.name == "nt"
+_USER32: Any = None
+
+_GWL_EXSTYLE = -20
+_WS_EX_TOOLWINDOW = 0x00000080
+_WS_EX_APPWINDOW = 0x00040000
+_SWP_NOSIZE = 0x0001
+_SWP_NOZORDER = 0x0004
+_SWP_NOACTIVATE = 0x0010
+_HWND_TOPMOST = -1
+_HWND_NOTOPMOST = -2
+_SPI_GETWORKAREA = 0x0030
+_SW_SHOW = 5
+_VK_MENU = 0x12
+_KEYEVENTF_KEYUP = 0x0002
+_OFFSCREEN_X = -30000
+_OFFSCREEN_Y = -30000
+_MAIN_WINDOW_TITLE = "必应每日奖励"
+
+
+class _Rect(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+if _IS_WINDOWS:
+    from ctypes import wintypes
+
+    _USER32 = ctypes.WinDLL("user32", use_last_error=True)
+    _USER32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    _USER32.GetWindowLongW.restype = ctypes.c_long
+    _USER32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+    _USER32.SetWindowLongW.restype = ctypes.c_long
+    _USER32.SetWindowPos.argtypes = [
+        wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT,
+    ]
+    _USER32.SetWindowPos.restype = wintypes.BOOL
+    _USER32.GetForegroundWindow.restype = wintypes.HWND
+    _USER32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    _USER32.SetForegroundWindow.restype = wintypes.BOOL
+    _USER32.IsWindow.argtypes = [wintypes.HWND]
+    _USER32.IsWindow.restype = wintypes.BOOL
+    _USER32.IsWindowVisible.argtypes = [wintypes.HWND]
+    _USER32.IsWindowVisible.restype = wintypes.BOOL
+    _USER32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    _USER32.FindWindowW.restype = wintypes.HWND
+    _USER32.SystemParametersInfoW.argtypes = [wintypes.UINT, wintypes.UINT, wintypes.LPVOID, wintypes.UINT]
+    _USER32.SystemParametersInfoW.restype = wintypes.BOOL
+    _USER32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(_Rect)]
+    _USER32.GetWindowRect.restype = wintypes.BOOL
+    _USER32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    _USER32.ShowWindow.restype = wintypes.BOOL
+    _USER32.BringWindowToTop.argtypes = [wintypes.HWND]
+    _USER32.BringWindowToTop.restype = wintypes.BOOL
+    _USER32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_void_p]
+    _USER32.keybd_event.restype = None
+
+# 测试钩子：打包版离线烟测可用环境变量把任务页指向本地模拟服务（默认走真实 Rewards）
+DASHBOARD_URL = os.environ.get("BING_REWARDS_DASHBOARD_URL", "https://rewards.bing.com/dashboard")
+EARN_URL = os.environ.get("BING_REWARDS_EARN_URL", "https://rewards.bing.com/earn")
 APP_AUTHORIZE_URL = (
     "https://login.live.com/oauth20_authorize.srf?client_id=0000000040170455"
     "&response_type=code&scope=service::prod.rewardsplatform.microsoft.com::MBI_SSL"
@@ -97,6 +166,7 @@ class BrowserManager:
         self.login_callback = login_callback or (lambda required: None)
         self.window: Any = None
         self._lock = threading.RLock()
+        self._dialog_foreground: int | None = None
 
     def _ensure_window(self) -> Any:
         with self._lock:
@@ -105,6 +175,13 @@ class BrowserManager:
             if self.window is not None and not self.window.events.closed.is_set():
                 return self.window
             self.window = None
+            # 记住创建前的系统前台窗口，等后台窗口停靠完毕后把焦点还回去
+            previous_fg = None
+            if _USER32 is not None:
+                try:
+                    previous_fg = _USER32.GetForegroundWindow()
+                except Exception:
+                    previous_fg = None
             self.window = webview.create_window(
                 "微软账号登录",
                 url="about:blank",
@@ -118,7 +195,156 @@ class BrowserManager:
             if self.window is None:
                 raise RuntimeError("无法创建后台浏览器窗口")
             self.window.events.initialized.wait(25)
+            self._park_window(wake=True, previous_fg=previous_fg)
             return self.window
+
+    def _window_handle(self) -> int | None:
+        try:
+            native = getattr(self.window, "native", None)
+            if native is None:
+                return None
+            return int(native.Handle.ToInt32())
+        except Exception:
+            return None
+
+    def _wait_window_handle(self, timeout: float) -> int | None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            hwnd = self._window_handle()
+            if hwnd:
+                return hwnd
+            time.sleep(0.05)
+        return None
+
+    def _force_foreground(self, hwnd: int) -> None:
+        if _USER32 is None or not hwnd:
+            return
+        try:
+            _USER32.ShowWindow(hwnd, _SW_SHOW)
+            if _USER32.GetForegroundWindow() == hwnd:
+                return
+            if _USER32.SetForegroundWindow(hwnd):
+                return
+            # 系统前台锁定不允许后台进程直接置前时，模拟一次 Alt 敲击把最近输入
+            # 事件记到本进程，再置前（不依赖用户当前焦点在哪个窗口）。
+            _USER32.keybd_event(_VK_MENU, 0, 0, None)
+            _USER32.keybd_event(_VK_MENU, 0, _KEYEVENTF_KEYUP, None)
+            _USER32.BringWindowToTop(hwnd)
+            _USER32.SetForegroundWindow(hwnd)
+        except Exception:
+            pass
+
+    def _bring_to_front(self, hwnd: int | None) -> None:
+        if _USER32 is None:
+            return
+        try:
+            if hwnd and _USER32.IsWindow(hwnd) and _USER32.IsWindowVisible(hwnd):
+                if _USER32.SetForegroundWindow(hwnd):
+                    return
+        except Exception:
+            pass
+        try:
+            main = _USER32.FindWindowW(None, _MAIN_WINDOW_TITLE)
+            if main:
+                _USER32.SetForegroundWindow(main)
+        except Exception:
+            pass
+
+    def _park_window(self, wake: bool = False, previous_fg: int | None = None) -> None:
+        """Move the task window off-screen while keeping it "shown" to Chromium.
+
+        A truly hidden WebView2 window freezes requestAnimationFrame, which keeps
+        the streamed Rewards sections on their loading skeletons, so the window is
+        parked at negative coordinates with WS_EX_TOOLWINDOW (no taskbar / Alt-Tab
+        entry) instead of being hidden. ``wake=True`` performs the first show right
+        after creation and hands the foreground back to the previous window.
+        """
+        window = self.window
+        if window is None:
+            return
+        if _USER32 is None:
+            try:
+                window.hide()
+            except Exception:
+                pass
+            return
+        try:
+            hwnd = self._wait_window_handle(15 if wake else 2)
+            if not hwnd:
+                try:
+                    window.hide()
+                except Exception:
+                    pass
+                return
+            if wake and previous_fg is None:
+                previous_fg = _USER32.GetForegroundWindow()
+            if wake:
+                ex = _USER32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
+                ex = (ex | _WS_EX_TOOLWINDOW) & ~_WS_EX_APPWINDOW
+                _USER32.SetWindowLongW(hwnd, _GWL_EXSTYLE, ex)
+                _USER32.SetWindowPos(hwnd, 0, _OFFSCREEN_X, _OFFSCREEN_Y, 0, 0,
+                                     _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE)
+                window.show()
+                try:
+                    window.restore()
+                except Exception:
+                    pass
+                ex = _USER32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
+                ex = (ex | _WS_EX_TOOLWINDOW) & ~_WS_EX_APPWINDOW
+                _USER32.SetWindowLongW(hwnd, _GWL_EXSTYLE, ex)
+            _USER32.SetWindowPos(hwnd, 0, _OFFSCREEN_X, _OFFSCREEN_Y, 0, 0,
+                                 _SWP_NOSIZE | _SWP_NOZORDER | _SWP_NOACTIVATE)
+            # 窗口激活是异步落到系统的，稍微等一拍再判断是否需要归还前台
+            wait_until = time.monotonic() + (1.0 if wake else 0.2)
+            while time.monotonic() < wait_until and _USER32.GetForegroundWindow() != hwnd:
+                time.sleep(0.03)
+            if _USER32.GetForegroundWindow() == hwnd:
+                self._bring_to_front(previous_fg if wake else self._dialog_foreground)
+        except Exception:
+            log.info("后台窗口停靠失败，回退为隐藏")
+            try:
+                window.hide()
+            except Exception:
+                pass
+
+    def _present_window(self) -> None:
+        """Bring the task window back on-screen, centered and focused, for sign-in."""
+        window = self._ensure_window()
+        hwnd = self._window_handle()
+        if _USER32 is None or not hwnd:
+            try:
+                window.show()
+                window.restore()
+            except Exception:
+                self._check_window_open(window)
+            return
+        try:
+            self._dialog_foreground = _USER32.GetForegroundWindow()
+            x, y = 100, 100
+            work = _Rect()
+            rect = _Rect()
+            if _USER32.SystemParametersInfoW(_SPI_GETWORKAREA, 0, ctypes.byref(work), 0) and _USER32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                width = max(1, rect.right - rect.left)
+                height = max(1, rect.bottom - rect.top)
+                work_w = max(1, work.right - work.left)
+                work_h = max(1, work.bottom - work.top)
+                x = work.left + max(0, (work_w - width) // 2)
+                y = work.top + max(0, (work_h - height) // 2)
+            _USER32.SetWindowPos(hwnd, _HWND_TOPMOST, x, y, 0, 0, _SWP_NOSIZE | _SWP_NOACTIVATE)
+            _USER32.SetWindowPos(hwnd, _HWND_NOTOPMOST, x, y, 0, 0, _SWP_NOSIZE | _SWP_NOACTIVATE)
+            window.show()
+            try:
+                window.restore()
+            except Exception:
+                pass
+            self._force_foreground(hwnd)
+        except Exception:
+            log.info("登录窗口置前失败，回退为普通显示")
+            try:
+                window.show()
+                window.restore()
+            except Exception:
+                self._check_window_open(window)
 
     @staticmethod
     def _check_window_open(window: Any) -> None:
@@ -228,8 +454,7 @@ true;
             except TimeoutError:
                 pass
             try:
-                window.show()
-                window.restore()
+                self._present_window()
             except Exception:
                 self._check_window_open(window)
             deadline = time.monotonic() + 300
@@ -260,9 +485,10 @@ true;
                 raise RewardsStatusError("network", "登录等待超时，请重新点击登录账号")
 
             # Never keep navigating the visible window between Rewards and Bing.
-            # Once login has redirected back, hide it and verify the session in the
-            # background; cookies may need a few seconds to settle across domains.
-            window.hide()
+            # Once login has redirected back, park the window off-screen and verify
+            # the session in the background; cookies may need a few seconds to
+            # settle across domains.
+            self._park_window()
             verify_deadline = time.monotonic() + 25
             last_error: Exception | None = None
             while not self.stop_event.is_set() and time.monotonic() < verify_deadline:
@@ -284,10 +510,7 @@ true;
             raise RewardsStatusError("network", "登录后未能读取账号状态，请检查网络后重试")
         finally:
             self.login_callback(False)
-            try:
-                window.hide()
-            except Exception:
-                pass
+            self._park_window()
 
     def _rewards_page_ready(self) -> bool:
         try:
@@ -304,7 +527,8 @@ true;
         except TimeoutError:
             pass
         if self._selector_exists(container_selector):
-            self._ensure_window().hide()
+            self._ensure_window()
+            self._park_window()
             self.login_callback(False)
             return
         current = self.current_url()
@@ -316,8 +540,7 @@ true;
     def _wait_for_human_login(self, container_selector: str | None = None, app_auth: bool = False) -> str | None:
         window = self._ensure_window()
         self.login_callback(True)
-        window.show()
-        window.restore()
+        self._present_window()
         log.info("需要用户完成微软登录或页面验证")
         try:
             while not self.stop_event.is_set():
@@ -325,19 +548,16 @@ true;
                 if app_auth:
                     code = self._auth_code_from_url(self.current_url())
                     if code:
-                        window.hide()
+                        self._park_window()
                         return code
                 elif container_selector and self._selector_exists(container_selector):
-                    window.hide()
+                    self._park_window()
                     return None
                 time.sleep(0.8)
             raise TaskStopped()
         finally:
             self.login_callback(False)
-            try:
-                window.hide()
-            except Exception:
-                pass
+            self._park_window()
 
     @staticmethod
     def _auth_code_from_url(url: str) -> str:
@@ -360,7 +580,7 @@ true;
             self._check_window_open(window)
             code = self._auth_code_from_url(self.current_url())
             if code:
-                window.hide()
+                self._park_window()
                 return code
             time.sleep(0.6)
         if self.stop_event.is_set():
@@ -374,10 +594,7 @@ true;
 
     def shutdown(self) -> None:
         if self.window is not None:
-            try:
-                self.window.hide()
-            except Exception:
-                pass
+            self._park_window()
 
 
 class RewardsTasks:
