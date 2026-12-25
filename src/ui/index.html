@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="assets/favicon.png">
+  <title>必应每日奖励</title>
+  <style>
+    :root{
+      color-scheme:light;
+      --bg:#f5f3fa;--surface:#fff;--surface-soft:#f8f7fc;--surface-hover:#f0edf8;
+      --text:#292532;--text-secondary:#706a7d;--text-muted:#938ca0;--border:#e8e3f0;
+      --primary:#7357d9;--primary-deep:#5e42c2;--primary-soft:#eee9ff;
+      --success:#25865a;--success-soft:#e9f7ef;--warning:#a3670b;--warning-soft:#fff5df;
+      --danger:#c04755;--danger-soft:#fff0f2;
+      --shadow:0 18px 50px rgba(60,42,94,.08);--button-shadow:0 8px 20px rgba(115,87,217,.24);
+    }
+    :root[data-theme="dark"]{
+      color-scheme:dark;
+      --bg:#17151e;--surface:#22202b;--surface-soft:#292632;--surface-hover:#322e3e;
+      --text:#f1eef7;--text-secondary:#b7afc4;--text-muted:#8c8499;--border:#393342;
+      --primary:#aa92ff;--primary-deep:#9679f5;--primary-soft:#342b4b;
+      --success:#76d7a5;--success-soft:#21392e;--warning:#efbd68;--warning-soft:#3d3221;
+      --danger:#f09aa6;--danger-soft:#41262e;
+      --shadow:0 20px 56px rgba(0,0,0,.24);--button-shadow:0 8px 24px rgba(94,66,194,.3);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;font-family:"Microsoft YaHei UI","Segoe UI",sans-serif}
+    body{background:var(--bg);color:var(--text);font-size:14px;transition:background .2s,color .2s}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 28%,transparent);outline-offset:2px}
+    .hidden{display:none!important}
+
+    .app{width:min(960px,100%);margin:0 auto;padding:16px 26px 12px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;height:36px;margin-bottom:12px}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:700}
+    .brand-mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(145deg,#9d83f0,#674ac6);display:grid;place-items:center;box-shadow:0 5px 14px rgba(103,74,198,.2)}
+    .brand-mark svg{width:17px;height:17px;color:#fff}
+    .actions{display:flex;align-items:center;gap:8px}
+    .icon-button{width:38px;height:38px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);display:grid;place-items:center;transition:.16s}
+    .icon-button:hover{background:var(--surface-hover);color:var(--primary);transform:translateY(-1px)}
+    .icon-button svg{width:19px;height:19px}
+
+    .account-section{margin-bottom:13px}
+    .account-head{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:8px}
+    .account-title{font-weight:700;font-size:13px;line-height:1}
+    .login-button{min-width:96px;min-height:32px;padding:0 15px;border-radius:11px;border:1px solid transparent;background:var(--primary-deep);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;transition:.16s;white-space:nowrap}
+    .login-button:hover:not(:disabled){filter:brightness(1.05)}
+    .login-button:disabled{opacity:.62;cursor:default}
+    .login-button.logged-in{background:var(--success-soft);color:var(--success);border-color:color-mix(in srgb,var(--success) 28%,var(--border))}
+    .login-button.logged-in:disabled{opacity:1}
+    .small-button{min-height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:.16s;white-space:nowrap}
+    .small-button:hover:not(:disabled){color:var(--primary);border-color:var(--primary)}
+    .small-button:disabled{opacity:.55;cursor:default}
+    .account-card{padding:13px 18px;border:1px solid var(--border);border-radius:16px;background:var(--surface);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;min-height:96px}
+    .account-info{min-width:0;display:flex;flex-direction:column;gap:4px}
+    .account-status-line{display:flex;align-items:center;gap:8px;min-height:18px}
+    .connection-dot{width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex:0 0 auto}
+    .connection-dot.online{background:var(--success);box-shadow:0 0 0 3px var(--success-soft)}
+    .connection-dot.offline{background:var(--danger)}
+    .account-status{font-size:12px;font-weight:600;color:var(--text-muted);line-height:1}
+    .account-status.online{color:var(--success)}
+    .account-status.offline{color:var(--danger)}
+    .account-balance-line{display:flex;align-items:baseline;gap:6px;min-width:0;line-height:1.2}
+    .account-balance{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .account-balance-line small{font-size:12px;color:var(--text-muted);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .account-meta{font-size:11px;color:var(--text-muted);line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .detect-button{min-width:116px;align-self:center}
+
+    .main-card{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:20px 26px;box-shadow:var(--shadow)}
+    .hero{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:17px}
+    .avatar-wrap{width:62px;height:62px}
+    .avatar{width:100%;height:100%;display:block}
+    .dark-only{display:none}
+    :root[data-theme="dark"] .dark-only{display:block}
+    :root[data-theme="dark"] .light-only{display:none}
+    .eyebrow{color:var(--primary);font-size:10px;letter-spacing:1px;font-weight:800;margin-bottom:4px;line-height:1.3}
+    h1{margin:0;font-size:24px;line-height:1.3;letter-spacing:-.4px}
+    .hero-detail{margin:5px 0 0;color:var(--text-secondary);font-size:13px;line-height:1.5;min-height:19px}
+    .start-area{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:156px}
+    .start-button{border:0;border-radius:16px;min-height:48px;padding:0 22px;color:#fff;background:linear-gradient(135deg,#8a6de5,#6548c6);box-shadow:var(--button-shadow);font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:9px;transition:.18s;white-space:nowrap}
+    .start-button:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.04)}
+    .start-button:disabled{cursor:default;opacity:.5}
+    .start-button.running:disabled{opacity:.9}
+    .start-button svg{width:19px;height:19px}
+    .stop-button{border:0;background:transparent;color:var(--text-secondary);min-height:22px;font-size:11px;padding:0}
+    .stop-button:hover{color:var(--danger)}
+    .run-hint{text-align:center;color:var(--text-muted);font-size:10px;line-height:1.4}
+    .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .overall{margin-top:16px}
+    .overall-line{display:flex;justify-content:space-between;align-items:center;height:17px;color:var(--text-secondary);font-size:12px;margin-bottom:6px}
+    .overall-percent{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+    .progress-track{height:8px;border-radius:99px;background:var(--surface-hover);overflow:hidden}
+    .progress-fill{height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#a48bf2,#7357d9);transition:width .45s ease}
+    .login-banner{margin-top:14px;border-radius:13px;background:var(--warning-soft);color:var(--warning);padding:11px 14px;display:flex;gap:9px;align-items:flex-start;line-height:1.55;font-size:13px}
+    .login-banner svg{flex:0 0 auto;width:18px;height:18px;margin-top:1px}
+
+    .stage-list{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+    .stage-row{display:grid;grid-template-columns:34px minmax(0,1fr) 78px;gap:12px;align-items:center;min-height:54px;padding:7px 15px;border:1px solid var(--border);background:var(--surface-soft);border-radius:15px}
+    .stage-row.running{border-color:color-mix(in srgb,var(--primary) 38%,var(--border));background:var(--primary-soft)}
+    .stage-icon{width:32px;height:32px;border-radius:10px;background:var(--surface-hover);color:var(--text-muted);display:grid;place-items:center}
+    .stage-icon svg{width:17px;height:17px}
+    .running .stage-icon{color:var(--primary);background:var(--surface)}
+    .done .stage-icon{color:var(--success);background:var(--success-soft)}
+    .warning .stage-icon{color:var(--warning);background:var(--warning-soft)}
+    .error .stage-icon{color:var(--danger);background:var(--danger-soft)}
+    .stage-copy{min-width:0}
+    .stage-label{font-weight:700;font-size:14px;line-height:1.35}
+    .stage-text{margin-top:3px;color:var(--text-secondary);font-size:12px;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .stage-side{width:78px;text-align:right;padding-left:6px;font-variant-numeric:tabular-nums}
+    .stage-count{font-size:13px;font-weight:700;line-height:1.4}
+    .stage-status{margin-top:3px;color:var(--text-muted);font-size:11px;line-height:1.2}
+    .running .stage-status{color:var(--primary)}
+    .done .stage-status,.done .stage-count{color:var(--success)}
+    .warning .stage-status{color:var(--warning)}
+    .error .stage-status{color:var(--danger)}
+
+    .footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;min-height:24px;color:var(--text-muted);font-size:11px}
+    .privacy{display:flex;align-items:center;gap:6px}
+    .privacy svg{width:14px;height:14px;flex:0 0 auto}
+    .footer-actions{display:flex;align-items:center;gap:14px}
+    .text-button{border:0;padding:3px 0;background:transparent;color:var(--text-secondary);font-size:11px;line-height:1.4}
+    .text-button:hover{color:var(--primary)}
+
+    dialog{width:min(620px,calc(100vw - 40px));max-height:calc(100vh - 50px);overflow:auto;border:1px solid var(--border);border-radius:22px;padding:0;background:var(--surface);color:var(--text);box-shadow:0 26px 90px rgba(0,0,0,.25)}
+    dialog::backdrop{background:rgba(24,18,35,.42);backdrop-filter:blur(3px)}
+    .dialog-head{display:flex;justify-content:space-between;align-items:center;padding:22px 24px 14px}
+    .dialog-head h2{margin:0;font-size:20px}
+    .dialog-body{padding:0 24px 22px}
+    .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+    .field{display:flex;flex-direction:column;gap:7px}
+    .field.full{grid-column:1/-1}
+    .field label{color:var(--text-secondary);font-size:12px}
+    .field input,.field select,.field textarea{width:100%;border:1px solid var(--border);border-radius:11px;background:var(--surface-soft);color:var(--text);padding:10px 11px;min-height:40px}
+    .field textarea{min-height:88px;resize:vertical;line-height:1.5}
+    .field input:disabled,.field select:disabled,.field textarea:disabled{opacity:.58;cursor:not-allowed}
+    .field-hint{color:var(--text-muted);font-size:11px;line-height:1.5}
+    .settings-section-title{grid-column:1/-1;margin:6px 0 -2px;font-size:12px;color:var(--primary);font-weight:700}
+    .dialog-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px 22px}
+    .button{border-radius:12px;min-height:40px;padding:0 18px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text)}
+    .button.primary{border-color:transparent;background:var(--primary-deep);color:#fff}
+    .community-dialog{width:min(390px,calc(100vw - 40px));text-align:center}
+    .community-dialog .dialog-head{text-align:left}
+    .qr-wrap{margin:0 24px;padding:18px;border-radius:18px;background:#fff;border:1px solid var(--border)}
+    .qr-wrap img{display:block;width:100%;height:auto}
+    .community-caption{margin:15px 24px 0;color:var(--text-secondary)}
+    .community-author{margin:14px 24px 24px;color:var(--primary);font-size:12px}
+    .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,18px);opacity:0;pointer-events:none;background:var(--text);color:var(--surface);border-radius:12px;padding:11px 17px;box-shadow:var(--shadow);transition:.2s;z-index:10;max-width:calc(100vw - 40px);text-align:center}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+
+    @media(max-width:760px){
+      .app{padding:18px}
+      .main-card{padding:22px}
+      .hero{grid-template-columns:64px minmax(0,1fr);gap:15px}
+      .avatar-wrap{width:64px;height:64px}
+      .start-area{grid-column:1/-1;flex-direction:row;align-items:center;margin-top:2px}
+      .start-button{flex:1}
+      .run-hint{display:none}
+      h1{font-size:23px}
+    }
+    @media(max-width:520px){
+      .account-card{grid-template-columns:1fr;gap:12px}
+      .detect-button{width:100%}
+      .stage-row{grid-template-columns:34px minmax(0,1fr) 64px}
+      .stage-side{width:64px}
+      .settings-grid{grid-template-columns:1fr}
+      .field.full,.settings-section-title{grid-column:1}
+      .footer{align-items:flex-start}
+      .privacy{max-width:56%;line-height:1.5}
+      .footer-actions{flex-wrap:wrap;justify-content:flex-end}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg></span>
+      <span>必应每日奖励</span>
+    </div>
+    <div class="actions">
+      <button class="icon-button" id="themeBtn" title="切换深浅色" aria-label="切换深浅色"><svg class="light-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg><svg class="dark-only" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg></button>
+      <button class="icon-button" id="settingsBtn" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 00-1.88-.34 1.7 1.7 0 00-1.03 1.56V21h-4v-.08A1.7 1.7 0 008.94 19.4a1.7 1.7 0 00-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 004.6 15 1.7 1.7 0 003.08 14H3v-4h.08A1.7 1.7 0 004.6 8.94a1.7 1.7 0 00-.34-1.88L4.2 7l2.83-2.83.06.06A1.7 1.7 0 009 4.6 1.7 1.7 0 0010 3.08V3h4v.08A1.7 1.7 0 0015.06 4.6a1.7 1.7 0 001.88-.34L17 4.2 19.8 7l-.06.06a1.7 1.7 0 00-.34 1.88A1.7 1.7 0 0020.92 10H21v4h-.08A1.7 1.7 0 0019.4 15z"/></svg></button>
+    </div>
+  </header>
+
+  <section class="account-section">
+    <div class="account-head">
+      <div class="account-title">我的账号</div>
+      <button class="login-button" id="loginBtn" type="button">登录账号</button>
+    </div>
+    <div class="account-card">
+      <div class="account-info">
+        <div class="account-status-line"><span class="connection-dot" id="connectionDot"></span><span class="account-status" id="accountStatus">尚未检测</span></div>
+        <div class="account-balance-line"><span class="account-balance" id="accountBalance">—</span><small id="accountSearch">积分余额</small></div>
+        <div class="account-meta" id="accountCheck">尚未检测</div>
+      </div>
+      <button class="small-button detect-button" id="detectBtn" type="button">检测连通性</button>
+    </div>
+  </section>
+
+  <!-- 多账号管理面板暂时停用，2.0 前端代码保留注释供后续恢复：
+  <section class="accounts-section"><div class="accounts-head"><button id="detectAllBtn">全部检测</button><button id="addAccountBtn">添加账号</button></div><div id="accountList"></div></section>
+  <dialog id="accountDialog"></dialog><dialog id="removeDialog"></dialog>
+  -->
+
+  <main class="main-card">
+    <section class="hero">
+      <div class="avatar-wrap"><img class="avatar light-only" src="assets/icon-light.png" alt="应用图标"><img class="avatar dark-only" src="assets/icon-dark.png" alt="应用图标"></div>
+      <div>
+        <div class="eyebrow" id="currentAccount">微软账号</div>
+        <h1 id="headline">准备就绪</h1>
+        <p class="hero-detail" id="detail">正在读取账号状态…</p>
+      </div>
+      <div class="start-area">
+        <button class="start-button" id="startBtn" type="button"><svg id="startIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/></svg><span class="spinner hidden" id="startSpinner"></span><span id="startText">一键签到</span></button>
+        <div class="run-hint" id="runHint">任务在后台隐藏执行</div>
+        <button class="stop-button hidden" id="stopBtn" type="button">停止任务</button>
+      </div>
+    </section>
+    <section class="overall">
+      <div class="overall-line"><span id="overallText">今日任务进度</span><span class="overall-percent" id="overallPercent">0%</span></div>
+      <div class="progress-track" role="progressbar" aria-label="今日任务进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+    </section>
+    <div class="login-banner hidden" id="loginBanner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.7L2.6 17a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.7a2 2 0 00-3.4 0z"/></svg><span>请在弹出的窗口中完成微软登录，登录成功后会自动识别并关闭。</span></div>
+    <section class="stage-list" id="stageList" aria-label="任务阶段"></section>
+  </main>
+
+  <footer class="footer">
+    <span class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>登录状态与任务数据仅保存在此设备</span>
+    <div class="footer-actions"><button class="text-button" id="communityBtn" type="button">学习交流</button><button class="text-button" id="dataBtn" type="button">数据目录</button><span id="version">v2.3.2</span></div>
+  </footer>
+</div>
+
+<dialog id="settingsDialog"><form id="settingsForm"><div class="dialog-head"><h2>偏好设置</h2><button type="button" class="icon-button" data-close="settingsDialog" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="dialog-body"><div class="settings-grid"><div class="settings-section-title">界面</div><div class="field full"><label for="theme">外观模式</label><select id="theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div><div class="settings-section-title">搜索</div><div class="field"><label for="search_count">每日搜索次数（兜底）</label><input id="search_count" type="number" min="1" max="50" required></div><div class="field"><label for="search_form">搜索 form 参数</label><input id="search_form" maxlength="30" required></div><div class="field"><label for="search_delay_min">最短间隔（秒）</label><input id="search_delay_min" type="number" min="3" max="120" required></div><div class="field"><label for="search_delay_max">最长间隔（秒）</label><input id="search_delay_max" type="number" min="3" max="180" required></div><div class="field full"><label for="search_word_source">搜索词来源</label><select id="search_word_source"><option value="hot">中文热搜</option><option value="english">英文热词</option><option value="custom">自定义词</option></select><span class="field-hint">优先按微软返回的实际积分缺口执行，此处次数仅在接口不可用时兜底</span></div><div class="field full hidden" id="customWordsField"><label for="custom_search_words">自定义搜索词</label><textarea id="custom_search_words" placeholder="一行一个，也可用逗号分隔"></textarea></div><div class="settings-section-title">任务节奏</div><div class="field"><label for="read_daily_limit">APP 阅读每日上限（篇）</label><input id="read_daily_limit" type="number" min="1" max="30" required></div><div class="field"><label for="task_dwell_seconds">任务页停留（秒）</label><input id="task_dwell_seconds" type="number" min="1" max="5" required><span class="field-hint">每次点击后停留，再回读完成状态</span></div></div></div><div class="dialog-footer"><button type="button" class="button" data-close="settingsDialog">取消</button><button type="submit" class="button primary">保存设置</button></div></form></dialog>
+<dialog id="communityDialog" class="community-dialog"><div class="dialog-head"><h2>欢迎学习交流</h2><button type="button" class="icon-button" data-close="communityDialog" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="qr-wrap"><img src="assets/community-qr.jpg" alt="微信二维码"></div><p class="community-caption">微信扫码添加好友</p><div class="community-author">山归时有雾（仅供学习交流，非商业使用）</div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const stageOrder=['daily_activities','daily_tasks','app_checkin','app_read','search'];
+const stageIcons={daily_activities:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15l2 2 5-5"/></svg>',daily_tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5h10M9 12h10M9 19h10M3 5l1 1 2-2M3 12l1 1 2-2M3 19l1 1 2-2"/></svg>',app_checkin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 12l2 2 4-4M11 18h2"/></svg>',app_read:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14zM4 19.5A2.5 2.5 0 006.5 22H20v-5M8 7h8M8 11h6"/></svg>',search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'};
+const statusNames={pending:'等待',running:'进行中',done:'已完成',warning:'需留意',error:'未完成'};
+let appState=null,currentSettings=null,settingsOpen=false,toastTimer=null;const $=id=>document.getElementById(id);
+function escapeHtml(value){return String(value??'').replace(/[&<>'"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]))}
+function resolvedTheme(settings){const p=settings?.theme||'system';return p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p}
+function applyTheme(settings){document.documentElement.dataset.theme=resolvedTheme(settings);$('themeBtn').title=document.documentElement.dataset.theme==='dark'?'切换到浅色':'切换到深色'}
+function showToast(text){$('toast').textContent=text;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+function formatCheckTime(value){if(!value)return '尚未检测';try{return '上次检测 '+new Date(value).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}catch{return '尚未检测'}}
+function isTaskRunning(state){return Boolean(state.running&&state.mode==='tasks')}
+function renderStages(state){
+  const taskRunning=isTaskRunning(state);
+  let completion=0,doneCount=0;
+  const rows=stageOrder.map(key=>{
+    const stage=state.stages?.[key]||{label:key,status:'pending',current:0,total:0,text:'等待执行'};
+    if(stage.status==='done'){doneCount++;completion+=1}
+    else if((stage.status==='running'||stage.status==='warning')&&stage.total>0){completion+=Math.min(1,Math.max(0,stage.current/stage.total))}
+    const count=(stage.status==='error')?'—':(stage.total>0?`${stage.current}/${stage.total}`:'—');
+    return `<article class="stage-row ${escapeHtml(stage.status)}"><div class="stage-icon">${stage.status==='done'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4L19 6"/></svg>':stageIcons[key]}</div><div class="stage-copy"><div class="stage-label">${escapeHtml(stage.label)}</div><div class="stage-text" title="${escapeHtml(stage.text)}">${escapeHtml(stage.text)}</div></div><div class="stage-side"><div class="stage-count">${count}</div><div class="stage-status">${statusNames[stage.status]||'等待'}</div></div></article>`;
+  }).join('');
+  $('stageList').innerHTML=rows;
+  const percent=Math.min(100,Math.round(completion/5*100));
+  $('overallPercent').textContent=percent+'%';
+  $('progressFill').style.width=percent+'%';
+  $('progressBar').setAttribute('aria-valuenow',percent);
+  $('overallText').textContent=taskRunning?`${doneCount} / 5 个阶段已完成`:(state.overall==='done'?'今日任务已全部确认':'今日任务进度');
+}
+function render(state){
+  appState=state;currentSettings=state.settings;if(!settingsOpen)applyTheme(currentSettings);
+  const c=state.connectivity||{};
+  const running=Boolean(state.running),mode=state.mode||'';
+  const taskRunning=running&&mode==='tasks',detecting=running&&mode==='detect',loggingIn=running&&mode==='login';
+  const loggedIn=c.logged_in===true;
+  const detected=c.detected===true;
+  const connected=loggedIn&&detected&&c.connected===true;
+  const failed=Boolean(c.error);
+  const notLoggedIn=!loggedIn;
+  const canDetect=typeof state.can_detect==='boolean'?state.can_detect:(loggedIn&&!running);
+  const canStart=typeof state.can_start==='boolean'?state.can_start:(connected&&!running);
+  const statusText=loggingIn?'等待登录':(detecting?'检测中':(notLoggedIn?'未登录':(connected?'已连接':(failed?'连接异常':'待检测'))));
+  const statusClass=connected?'online':((loggedIn&&failed)?'offline':'');
+  $('connectionDot').className='connection-dot '+statusClass;
+  $('accountStatus').className='account-status '+statusClass;
+  $('accountStatus').textContent=statusText;
+  $('accountBalance').textContent=(connected&&typeof c.balance==='number')?c.balance.toLocaleString():'—';
+  $('accountSearch').textContent=(connected&&c.search)?`积分余额 · 搜索 ${c.search.progress}/${c.search.max}`:'积分余额';
+  let checkText=c.error||formatCheckTime(c.checked_at);
+  if(loggingIn)checkText='请在弹出的微软窗口中完成登录';
+  else if(detecting)checkText='正在检测登录状态';
+  else if(notLoggedIn)checkText=c.error||'请先登录账号';
+  else if(!detected)checkText=c.error||'请点击检测连通性';
+  $('accountCheck').textContent=checkText;
+  $('accountCheck').title=checkText;
+  $('loginBtn').className='login-button'+(loggedIn?' logged-in':'');
+  $('loginBtn').disabled=running||loggedIn;
+  $('loginBtn').textContent=loggingIn?'登录中…':(loggedIn?'已登录':'登录账号');
+  $('currentAccount').textContent=connected?'当前微软账号 · 已连接':(loggedIn?'当前微软账号 · 已登录':'微软账号');
+  let headline=state.headline,detail=state.detail;
+  if(!running&&state.overall==='idle'){
+    if(notLoggedIn){headline='准备就绪';detail='请先登录账号，登录后再检测连通性';}
+    else if(!connected){headline='等待检测';detail='请点击“检测连通性”，通过后即可一键签到';}
+  }
+  $('headline').textContent=headline;
+  $('detail').textContent=detail;
+  $('version').textContent='v'+state.version;
+  $('loginBanner').classList.toggle('hidden',!(loggingIn&&state.login_required));
+  $('startBtn').disabled=running||!canStart;
+  $('startBtn').classList.toggle('running',taskRunning);
+  $('detectBtn').disabled=running||!canDetect;
+  $('detectBtn').textContent=detecting?'检测中…':'检测连通性';
+  $('startSpinner').classList.toggle('hidden',!taskRunning);
+  $('startIcon').classList.toggle('hidden',taskRunning);
+  $('startText').textContent=taskRunning?'签到进行中':'一键签到';
+  $('stopBtn').classList.toggle('hidden',!taskRunning);
+  const hint=taskRunning?'任务在后台隐藏执行':(loggingIn?'正在登录账号':(detecting?'正在检测账号':(notLoggedIn?'请先登录账号':(!connected?'请先检测连通性':'任务在后台隐藏执行'))));
+  $('runHint').textContent=hint;
+  renderStages(state);
+}
+async function refresh(){try{if(!window.pywebview?.api)return;const state=await window.pywebview.api.get_state();if(state)render(state)}catch(error){console.error(error)}}
+function fillSettings(settings){for(const[key,value]of Object.entries(settings)){const field=$(key);if(field)field.value=value}$('customWordsField').classList.toggle('hidden',settings.search_word_source!=='custom');const running=appState?.running;document.querySelectorAll('#settingsForm input,#settingsForm select,#settingsForm textarea').forEach(field=>{field.disabled=Boolean(running&&field.id!=='theme')})}
+function collectSettings(){const result={...currentSettings};document.querySelectorAll('#settingsForm input,#settingsForm select,#settingsForm textarea').forEach(field=>{result[field.id]=field.type==='number'?Number(field.value):field.value});return result}
+function openDialog(id){$(id).showModal()}
+function closeDialog(id){if(id==='settingsDialog'){settingsOpen=false;applyTheme(currentSettings)}$(id).close()}
+document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>closeDialog(button.dataset.close)));
+$('settingsDialog').addEventListener('close',()=>{settingsOpen=false;applyTheme(currentSettings)});
+$('settingsBtn').addEventListener('click',()=>{settingsOpen=true;fillSettings(currentSettings);openDialog('settingsDialog')});
+$('settingsForm').addEventListener('submit',async event=>{event.preventDefault();const result=await window.pywebview.api.save_settings(collectSettings());if(!result.ok){showToast(result.message||'设置保存失败');return}currentSettings=result.settings;settingsOpen=false;applyTheme(currentSettings);$('settingsDialog').close();showToast('设置已保存');await refresh()});
+$('theme').addEventListener('change',()=>applyTheme(collectSettings()));
+$('search_word_source').addEventListener('change',event=>$('customWordsField').classList.toggle('hidden',event.target.value!=='custom'));
+$('themeBtn').addEventListener('click',async()=>{const next=resolvedTheme(currentSettings)==='dark'?'light':'dark';const settings={...currentSettings,theme:next};applyTheme(settings);const result=await window.pywebview.api.save_settings(settings);if(result.ok)currentSettings=result.settings});
+$('loginBtn').addEventListener('click',async()=>{await window.pywebview.api.login_account();await refresh()});
+$('startBtn').addEventListener('click',async()=>{await window.pywebview.api.start_tasks();await refresh()});
+$('stopBtn').addEventListener('click',async()=>{await window.pywebview.api.stop_tasks();await refresh()});
+$('detectBtn').addEventListener('click',async()=>{await window.pywebview.api.detect_account();await refresh()});
+$('dataBtn').addEventListener('click',()=>window.pywebview.api.open_data_folder());
+$('communityBtn').addEventListener('click',()=>openDialog('communityDialog'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if((currentSettings?.theme||'system')==='system'&&!settingsOpen)applyTheme(currentSettings)});
+window.addEventListener('pywebviewready',async()=>{await refresh();setInterval(refresh,1000)});
+applyTheme({theme:'system'});
+
+/* 多账号前端逻辑暂时停用，保留供后续恢复：
+$('accountList').addEventListener('click', ...);       // 选择、单独签到、检测、重命名、移除
+$('accountList').addEventListener('change', ...);      // 启用 / 停用账号
+$('addAccountBtn').addEventListener('click', ...);     // 添加账号
+$('accountForm').addEventListener('submit', ...);      // 保存账号名称
+$('confirmRemove').addEventListener('click', ...);     // 移除账号
+*/
+</script>
+</body>
+</html>

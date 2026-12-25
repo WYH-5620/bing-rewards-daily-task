@@ -1,0 +1,22 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Build artifacts and temporary test data
+build/
+tests/_temp/
+
+# Release executables are distributed via GitHub Releases
+release/*.exe
+release/*.exe.tmp
+
+# Editor / OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
